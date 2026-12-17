@@ -1,6 +1,6 @@
 // Supabase 表行 ↔ 应用内 camelCase 类型 的转换。只在 store.tsx 里使用。
 
-import type { Account, CalendarEvent, Note } from "./types";
+import type { Account, CalendarEvent, Note, Task } from "./types";
 
 export function fromDbProfile(row: any): Account {
   return {
@@ -93,5 +93,38 @@ export function toDbNote(n: Note, userId: string) {
     reminder_at: n.reminderAt,
     created_at: n.createdAt,
     updated_at: n.updatedAt,
+  };
+}
+
+export function fromDbTask(row: any): Task {
+  return {
+    id: row.id,
+    title: row.title ?? "",
+    notes: row.notes ?? "",
+    list: row.list ?? "Inbox",
+    priority: (row.priority ?? 0) as Task["priority"],
+    dueDate: row.due_date ?? null,
+    dueTime: row.due_time ? String(row.due_time).slice(0, 5) : null,
+    completed: row.completed ?? false,
+    completedAt: row.completed_at ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function toDbTask(t: Task, userId: string) {
+  return {
+    id: t.id,
+    user_id: userId,
+    title: t.title,
+    notes: t.notes,
+    list: t.list,
+    priority: t.priority,
+    due_date: t.dueDate,
+    due_time: t.dueTime,
+    completed: t.completed,
+    completed_at: t.completedAt,
+    created_at: t.createdAt,
+    updated_at: t.updatedAt,
   };
 }
