@@ -4,18 +4,21 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "PingFang SC", "Microsoft YaHei", "sans-serif"],
+      },
       colors: {
         brand: {
-          50: "#eef4ff",
-          100: "#d9e6ff",
-          200: "#bcd3ff",
-          300: "#8eb6ff",
-          400: "#598dff",
-          500: "#3366f5",
-          600: "#244ae0",
-          700: "#1d3ab6",
-          800: "#1d3390",
-          900: "#1d3072",
+          50: "#eef3ff",
+          100: "#e0e8ff",
+          200: "#c4d3fe",
+          300: "#9cb4fd",
+          400: "#6f91fb",
+          500: "#4772fa",
+          600: "#3a5fe0",
+          700: "#2f4dba",
+          800: "#2a4196",
+          900: "#263877",
         },
       },
     },

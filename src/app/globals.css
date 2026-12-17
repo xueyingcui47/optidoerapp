@@ -90,7 +90,7 @@ button:disabled:active {
 }
 
 body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+  @apply bg-[#f7f8fa] text-slate-800 antialiased font-sans;
 }
 
 /* 富文本编辑器最小样式 */

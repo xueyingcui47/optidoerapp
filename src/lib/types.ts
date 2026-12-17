@@ -50,6 +50,28 @@ export interface CalendarEvent {
   updatedAt: string;
 }
 
+/** 任务优先级：0 = 无，1 = 低，2 = 中，3 = 高（TickTick 风格）。 */
+export type TaskPriority = 0 | 1 | 2 | 3;
+
+/** 待办任务（To-do）。和日历事件分开：任务可以没有具体时间，只有一个截止日期，或者干脆没有日期。 */
+export interface Task {
+  id: ID;
+  title: string;
+  /** 纯文本备注。 */
+  notes: string;
+  /** 所属清单名，默认 "Inbox"。清单不单独建表，按任务里出现过的名字聚合。 */
+  list: string;
+  priority: TaskPriority;
+  /** 截止日期（本地日期 YYYY-MM-DD），没有就是 null。 */
+  dueDate: string | null;
+  /** 截止时间（HH:MM，24 小时制），没有就是 null。 */
+  dueTime: string | null;
+  completed: boolean;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type ReminderChannel = "push" | "email";
 
 export interface Account {
@@ -101,6 +123,7 @@ export interface AppState {
   account: Account | null;
   notes: Note[];
   events: CalendarEvent[];
+  tasks: Task[];
   settings: AppSettings;
   /** AI 调用审计日志（对应 SOW 4.4b.3「我的 AI 日志」）。 */
   aiLog: AiLogEntry[];

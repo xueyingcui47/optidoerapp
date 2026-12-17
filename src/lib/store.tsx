@@ -15,10 +15,11 @@ import type {
   AppState,
   CalendarEvent,
   Note,
+  Task,
 } from "./types";
 import { nextAnniversary, trialDaysLeft } from "./date";
 import { supabase, supabaseEnabled } from "./supabaseClient";
-import { fromDbEvent, fromDbNote, fromDbProfile, toDbEvent, toDbNote } from "./db";
+import { fromDbEvent, fromDbNote, fromDbProfile, fromDbTask, toDbEvent, toDbNote, toDbTask } from "./db";
 
 const STORAGE_KEY = "optidoerapp.state.v1";
 // 接了 Supabase 后，account/events/notes 不再放本地（避免同一台设备换账号时数据串台）；
@@ -38,6 +39,7 @@ const EMPTY_STATE: AppState = {
   account: null,
   notes: [],
   events: [],
+  tasks: [],
   settings: DEFAULT_SETTINGS,
   aiLog: [],
 };
@@ -60,6 +62,7 @@ function load(): AppState {
     return {
       ...EMPTY_STATE,
       ...parsed,
+      tasks: parsed.tasks ?? [],
       settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
     };
   } catch {
@@ -85,6 +88,13 @@ const EVENT_COL: Record<string, string> = {
   customIntervalDays: "custom_interval_days",
   recurrenceOccurrences: "recurrence_occurrences",
   completedOccurrences: "completed_occurrences",
+  createdAt: "created_at",
+  updatedAt: "updated_at",
+};
+const TASK_COL: Record<string, string> = {
+  dueDate: "due_date",
+  dueTime: "due_time",
+  completedAt: "completed_at",
   createdAt: "created_at",
   updatedAt: "updated_at",
 };
@@ -145,6 +155,11 @@ interface StoreApi {
   updateEvent: (id: string, patch: Partial<CalendarEvent>) => void;
   deleteEvent: (id: string) => void;
 
+  // 待办任务
+  addTask: (partial: Partial<Task> & { title: string }) => Task;
+  updateTask: (id: string, patch: Partial<Task>) => void;
+  deleteTask: (id: string) => void;
+
   // AI 日志
   logAi: (entry: Omit<AiLogEntry, "id" | "at">) => void;
   clearAiLog: () => void;
@@ -161,14 +176,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   async function hydrateFromServer(uidValue: string) {
     if (!supabase) return;
     setUserId(uidValue);
-    const [profileRes, eventsRes, notesRes] = await Promise.all([
+    const [profileRes, eventsRes, notesRes, tasksRes] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", uidValue).maybeSingle(),
       supabase.from("events").select("*").eq("user_id", uidValue),
       supabase.from("notes").select("*").eq("user_id", uidValue),
+      supabase.from("tasks").select("*").eq("user_id", uidValue),
     ]);
     if (profileRes.error) console.error("Failed to load profile", profileRes.error);
     if (eventsRes.error) console.error("Failed to load events", eventsRes.error);
     if (notesRes.error) console.error("Failed to load notes", notesRes.error);
+    // tasks 表是后加的：数据库还没跑 supabase/migrations/2026-12-tasks.sql 时这里会报错，
+    // 任务列表为空，但不影响其它功能。
+    if (tasksRes.error) console.error("Failed to load tasks (run supabase/migrations/2026-12-tasks.sql?)", tasksRes.error);
 
     let account = profileRes.data ? fromDbProfile(profileRes.data) : null;
 
@@ -195,6 +214,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       account,
       events: (eventsRes.data ?? []).map(fromDbEvent),
       notes: (notesRes.data ?? []).map(fromDbNote),
+      tasks: (tasksRes.data ?? []).map(fromDbTask),
       settings: { ...DEFAULT_SETTINGS, ...dbSettings, simulateTrialExpired: s.settings.simulateTrialExpired },
     }));
     setReady(true);
@@ -586,6 +606,58 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             .delete()
             .eq("id", id)
             .then(({ error }) => error && console.error("deleteEvent sync failed", error));
+        }
+      },
+
+      addTask: (partial) => {
+        const task: Task = {
+          id: uid(),
+          title: partial.title,
+          notes: partial.notes ?? "",
+          list: partial.list?.trim() || "Inbox",
+          priority: partial.priority ?? 0,
+          dueDate: partial.dueDate ?? null,
+          dueTime: partial.dueTime ?? null,
+          completed: false,
+          completedAt: null,
+          createdAt: nowISO(),
+          updatedAt: nowISO(),
+        };
+        setState((s) => ({ ...s, tasks: [...s.tasks, task] }));
+        if (supabaseEnabled && supabase && userId) {
+          supabase
+            .from("tasks")
+            .insert(toDbTask(task, userId))
+            .then(({ error }) => error && console.error("addTask sync failed", error));
+        }
+        return task;
+      },
+
+      updateTask: (id, patch) => {
+        const updatedAt = nowISO();
+        const full: Partial<Task> = { ...patch, updatedAt };
+        if (patch.completed !== undefined) full.completedAt = patch.completed ? updatedAt : null;
+        setState((s) => ({
+          ...s,
+          tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...full } : t)),
+        }));
+        if (supabaseEnabled && supabase && userId) {
+          supabase
+            .from("tasks")
+            .update(mapPatch(full, TASK_COL))
+            .eq("id", id)
+            .then(({ error }) => error && console.error("updateTask sync failed", error));
+        }
+      },
+
+      deleteTask: (id) => {
+        setState((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }));
+        if (supabaseEnabled && supabase && userId) {
+          supabase
+            .from("tasks")
+            .delete()
+            .eq("id", id)
+            .then(({ error }) => error && console.error("deleteTask sync failed", error));
         }
       },
 

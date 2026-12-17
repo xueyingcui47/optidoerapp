@@ -25,11 +25,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (locked) return <Paywall />;
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row">
+    <div className="min-h-screen md:h-screen flex flex-col md:flex-row md:overflow-hidden">
       <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 pt-[env(safe-area-inset-top)] md:pt-0 pb-[calc(56px+env(safe-area-inset-bottom))] md:pb-0">
         <TrialBanner />
-        <main className="flex-1 min-w-0 overflow-auto">{children}</main>
+        <main className="flex-1 min-w-0 min-h-0 overflow-auto">{children}</main>
       </div>
     </div>
   );
